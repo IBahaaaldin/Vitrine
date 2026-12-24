@@ -1,0 +1,38 @@
+{
+  "name": "vitrine",
+  "version": "1.0.0",
+  "description": "A SQL database you can see through: a relational engine written from scratch in TypeScript, with a playground that replays every query page by page.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": "./src/engine/index.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "fuzz": "node --disable-warning=ExperimentalWarning scripts/fuzz.ts",
+    "bench": "node --disable-warning=ExperimentalWarning scripts/bench.ts",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "npm run lint && tsc && npm test && npm run fuzz -- --rounds 40"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
+    "@fontsource-variable/spline-sans-mono": "^5.3.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
