@@ -26,6 +26,13 @@ export interface Context {
   outer: Value[];
   /** Results of subqueries that do not depend on the current row. */
   cache: Map<PlanNode, unknown>;
+  /** How many more rows may be looked at before the query is given up as runaway. */
+  budget: number;
+}
+
+/** Accounts for looking at one row, also if a condition then rejects it. */
+export function spend(cx: Context): void {
+  if (--cx.budget < 0) throw new SqlError('stopped: this query is too much work');
 }
 
 export type Next = () => Row | null;
@@ -164,7 +171,7 @@ export function evaluateConstant(e: Expr, params: readonly Value[] = []): Value 
   const fn = compile(e, [], () => {
     throw new SqlError('subqueries are not allowed here');
   });
-  return fn([], { params, outer: [], cache: new Map() });
+  return fn([], { params, outer: [], cache: new Map(), budget: Infinity });
 }
 
 function binary(op: string, l: Fn, r: Fn): Fn {

@@ -121,7 +121,7 @@ export class Database {
    * Runs a query from a cold cache, recording every page read and every row passed on.
    *
    * @param options.maxEvents stop recording, but not running, after this many events
-   * @param options.maxWork give up with an error after this many page reads and rows
+   * @param options.maxWork give up with an error after looking at this many rows
    */
   trace(sql: string, { maxEvents = 200_000, maxWork = Infinity } = {}): Trace {
     const parsed = parseStatement(sql);
@@ -131,14 +131,13 @@ export class Database {
     const { plan, considered } = this.plan(stmt, []);
     const events: TraceEvent[] = [];
     let truncated = false;
-    let work = 0;
     const before = { ...this.pager.stats };
     this.pager.dropCache();
-    const { result, stats } = this.instrumented(plan, [], (e) => {
-      if (++work > maxWork) throw new SqlError('stopped: this query is too much work');
+    const record = (e: TraceEvent) => {
       if (events.length < maxEvents) events.push(e);
       else truncated = true;
-    });
+    };
+    const { result, stats } = this.instrumented(plan, [], record, maxWork);
     const after = this.pager.stats;
     return {
       result,
@@ -227,8 +226,9 @@ export class Database {
     plan: PlanNode,
     params: readonly Value[],
     wrap?: (node: PlanNode, op: Operator) => Operator,
+    budget = Infinity,
   ): Result {
-    const cx: Context = { params, outer: [], cache: new Map() };
+    const cx: Context = { params, outer: [], cache: new Map(), budget };
     const next = buildPlan(plan, wrap).open(cx);
     const rows: Row[] = [];
     for (let r = next(); r; r = next()) rows.push(r);
@@ -239,6 +239,7 @@ export class Database {
     plan: PlanNode,
     params: readonly Value[],
     record?: (e: TraceEvent) => void,
+    budget = Infinity,
   ): { result: Result; stats: NodeStats[] } {
     const stats = allNodes(plan).map((): NodeStats => ({ loops: 0, rows: 0, reads: 0, hits: 0 }));
     // The node currently doing work, which is the one to charge for page reads.
@@ -259,7 +260,7 @@ export class Database {
       record?.({ k: 'page', node: active, page, hit });
     };
     try {
-      const result = this.execute(plan, params, ({ id }, op) => ({
+      const observe = ({ id }: PlanNode, op: Operator): Operator => ({
         open(cx) {
           stats[id].loops++;
           const next = within(id, () => op.open(cx));
@@ -272,8 +273,8 @@ export class Database {
             return row;
           };
         },
-      }));
-      return { result, stats };
+      });
+      return { result: this.execute(plan, params, observe, budget), stats };
     } finally {
       pager.observer = null;
     }

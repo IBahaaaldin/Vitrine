@@ -128,3 +128,13 @@ describe('tracing', () => {
     expect(db.trace('SELECT * FROM orders LIMIT 3').io.reads).toBeLessThan(all / 10);
   });
 });
+
+it('gives up on a runaway join, counting the rows it rejects', () => {
+  const db = Database.create();
+  db.exec('CREATE TABLE t (a INTEGER)');
+  db.exec(`INSERT INTO t VALUES ${Array.from({ length: 200 }, (_, i) => `(${i})`).join(', ')}`);
+  const sql = 'SELECT * FROM t x, t y, t z WHERE x.a + y.a + z.a < 0';
+  expect(() => db.trace(sql, { maxWork: 100_000 })).toThrow('too much work');
+  expect(db.trace('SELECT COUNT(*) FROM t', { maxWork: 200 }).result.rows).toEqual([[200n]]);
+  expect(() => db.trace('SELECT COUNT(*) FROM t', { maxWork: 199 })).toThrow('too much work');
+});

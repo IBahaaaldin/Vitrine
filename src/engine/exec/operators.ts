@@ -26,6 +26,7 @@ import {
   type Fn,
   type Next,
   type Operator,
+  spend,
 } from './compile.ts';
 import { accumulator } from './functions.ts';
 
@@ -263,6 +264,7 @@ function scan(node: ScanNode, build: Build): Operator {
         for (;;) {
           const entry = next();
           if (!entry) return null;
+          spend(cx);
           let row: Row;
           if (access === 'table') {
             row = fromTable(entry.key, entry.value);
@@ -331,6 +333,7 @@ function nestedLoop(node: NestedLoopNode, build: Build): Operator {
           }
           const r = nextRight();
           if (r) {
+            spend(cx);
             const row = [...current, ...r];
             if (!on(row, cx)) continue;
             matched = true;
@@ -395,6 +398,7 @@ function hashJoin(node: HashJoinNode, build: Build): Operator {
             matched = false;
           }
           if (i < bucket.length) {
+            spend(cx);
             const row = [...current, ...bucket[i++]];
             if (!on(row, cx)) continue;
             matched = true;

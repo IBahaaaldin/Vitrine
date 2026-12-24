@@ -5,7 +5,7 @@ import { Database } from '../src/engine/index.ts';
  * npm run bench
  *
  * The same work on Vitrine and on SQLite, both in memory and in this process. SQLite is
- * two decades of C, so the point is not to win but to know the distance.
+ * more than two decades of C, so the point is not to win but to know the distance.
  */
 const ROWS = 50_000;
 
