@@ -18,8 +18,22 @@ const KEYWORDS = new Set(
   SELECT SET TABLE THEN TRANSACTION UNION UNIQUE UPDATE USING VALUES WHEN WHERE WITH`.split(/\s+/),
 );
 
-const TOKEN =
-  /(?<space>\s+)|(?<comment>--[^\n]*|\/\*[\s\S]*?\*\/)|(?<number>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|(?<word>[\p{L}_][\p{L}\p{N}_]*)|(?<string>'(?:[^']|'')*')|(?<quoted>"(?:[^"]|"")*")|(?<param>\?)|(?<op><=|>=|<>|!=|==|\|\||[-+*/%<>=(),.;])/uy;
+/** Kinds of token in the order of the groups in TOKEN. Naming the groups would be slower. */
+const TOKEN = new RegExp(
+  [
+    /(\s+)/, // space
+    /(--[^\n]*|\/\*[\s\S]*?\*\/)/, // comment
+    /((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/, // number
+    /([\p{L}_][\p{L}\p{N}_]*)/u, // word
+    /('(?:[^']|'')*')/, // string
+    /("(?:[^"]|"")*")/, // quoted name
+    /(\?)/, // parameter
+    /<=|>=|<>|!=|==|\|\||[-+*/%<>=(),.;]/, // operator
+  ]
+    .map((part) => part.source)
+    .join('|'),
+  'uy',
+);
 
 export function tokenize(sql: string, options: { comments?: boolean } = {}): Token[] {
   const out: Token[] = [];
@@ -35,21 +49,21 @@ export function tokenize(sql: string, options: { comments?: boolean } = {}): Tok
         at,
       );
     }
-    const g = m.groups!;
     const start = at;
     at = TOKEN.lastIndex;
+    if (m[1]) continue;
     const push = (kind: TokenKind, text: string) => out.push({ kind, text, start, end: at });
-    if (g.space) continue;
-    if (g.comment) {
-      if (options.comments) push('comment', g.comment);
-    } else if (g.number) push('number', g.number);
-    else if (g.word) {
-      const upper = g.word.toUpperCase();
+    const [, , comment, number, word, string, quoted, param] = m;
+    if (comment) {
+      if (options.comments) push('comment', comment);
+    } else if (number) push('number', number);
+    else if (word) {
+      const upper = word.toUpperCase();
       if (KEYWORDS.has(upper)) push('keyword', upper);
-      else push('ident', g.word);
-    } else if (g.string) push('string', g.string.slice(1, -1).replaceAll("''", "'"));
-    else if (g.quoted) push('ident', g.quoted.slice(1, -1).replaceAll('""', '"'));
-    else if (g.param) push('param', '?');
+      else push('ident', word);
+    } else if (string) push('string', string.slice(1, -1).replaceAll("''", "'"));
+    else if (quoted) push('ident', quoted.slice(1, -1).replaceAll('""', '"'));
+    else if (param) push('param', '?');
     else push('op', m[0]);
   }
   out.push({ kind: 'eof', text: '', start: sql.length, end: sql.length });

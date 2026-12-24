@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vitrine</title>
+    <meta
+      name="claude:search"
+      content="Vitrine is a SQL database that runs in the page and shows how it answers a query. Pick an example or write SQL, then play, pause and scrub the run while B+tree pages light up as they are read. White gallery look with a blue band. Also: query plan visualiser, database internals explainer, EXPLAIN viewer, SQL playground."
+    />
+    <meta
+      name="description"
+      content="A SQL database you can see through. Run a query and scrub through it, page by page."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23002fa7'/%3E%3Crect x='13' y='5' width='6' height='6' fill='%23fff'/%3E%3Cpath d='M8 13h6v6H8zM18 13h6v6h-6zM3 21h6v6H3zM23 21h6v6h-6zM10 21h5v6h-5z' fill='%23fff'/%3E%3Cpath d='M17 21h5v6h-5z' fill='%23ff3d1f'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header class="band">
+      <div class="masthead">
+        <h1>Vitrine</h1>
+        <p>A SQL database you can see through. Run a query, then watch it open every page it needs.</p>
+        <a href="https://github.com/IBahaaaldin/project1">Source on GitHub</a>
+      </div>
+      <nav id="exhibits" aria-label="Examples"></nav>
+      <p id="caption"></p>
+    </header>
+
+    <main>
+      <section class="query" aria-label="Query">
+        <div class="editor">
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea
+            id="sql"
+            aria-label="SQL"
+            aria-describedby="sql-help"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+          ></textarea>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <div class="run">
+          <button id="run" type="button" class="primary">Run query</button>
+          <p id="sql-help">Every run starts from a fresh copy of the museum.</p>
+        </div>
+        <fieldset>
+          <legend>Change the plan, not the answer</legend>
+          <label><input id="use-indexes" type="checkbox" checked /> Use indexes</label>
+          <label><input id="use-hash" type="checkbox" checked /> Hash joins</label>
+          <label><input id="use-reorder" type="checkbox" checked /> Reorder joins</label>
+          <label class="memory">
+            Memory
+            <select id="pool">
+              <option value="8">8 pages</option>
+              <option value="16">16 pages</option>
+              <option value="64" selected>64 pages</option>
+              <option value="256">256 pages</option>
+            </select>
+          </label>
+        </fieldset>
+        <div id="results"></div>
+        <details class="schema">
+          <summary>Tables in the museum</summary>
+          <dl id="schema"></dl>
+          <p>All artists, works and prices are made up.</p>
+        </details>
+      </section>
+
+      <div class="stage">
+        <section class="readout" aria-label="Cost of this query">
+          <p class="figure"><strong id="figure">0</strong> <span id="figure-label"></span></p>
+          <div id="compare"></div>
+        </section>
+
+        <section class="transport" aria-label="Playback">
+          <div class="buttons">
+            <button id="play" type="button" class="primary">Play</button>
+            <button id="back" type="button" aria-label="One step back">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 6 10l7 6z" /></svg>
+            </button>
+            <button id="forward" type="button" aria-label="One step forward">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 7 6-7 6z" /></svg>
+            </button>
+            <label class="speed">
+              Speed
+              <select id="speed">
+                <option value="0.25">Slow</option>
+                <option value="1" selected>Normal</option>
+                <option value="4">Fast</option>
+              </select>
+            </label>
+            <output id="position"></output>
+          </div>
+          <div class="track">
+            <canvas id="timeline" aria-hidden="true"></canvas>
+            <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Position in the query" />
+          </div>
+          <p id="narration"></p>
+        </section>
+
+        <div class="views">
+          <section aria-labelledby="storage-title">
+            <h2 id="storage-title">On disk</h2>
+            <p class="key" id="key"></p>
+            <div id="storage"></div>
+          </section>
+          <section aria-labelledby="plan-title">
+            <h2 id="plan-title">The plan</h2>
+            <p id="considered"></p>
+            <div id="plan"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <dialog id="inspector" aria-labelledby="inspector-title"></dialog>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>

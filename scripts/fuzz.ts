@@ -37,7 +37,7 @@ if (process.send) {
 }
 
 function work({ first, step, end, deadline }: Task): Outcome {
-  const totals: Report = { queries: 0, writes: 0, rows: 0 };
+  const totals: Report = { queries: 0, writes: 0, rows: 0, skipped: 0 };
   let done = 0;
   for (let seed = first; seed < end && Date.now() < deadline; seed += step, done++) {
     try {
@@ -45,6 +45,7 @@ function work({ first, step, end, deadline }: Task): Outcome {
       totals.queries += report.queries;
       totals.writes += report.writes;
       totals.rows += report.rows;
+      totals.skipped += report.skipped;
     } catch (e) {
       const failed = e instanceof Mismatch ? e.message : `crashed: ${(e as Error).stack}`;
       return { failed, seed };
@@ -78,13 +79,13 @@ async function main() {
         });
         child.once('exit', (code) => {
           if (code) reject(new Error(`worker exited with code ${code}`));
-          resolve({ done: 0, totals: { queries: 0, writes: 0, rows: 0 } });
+          resolve({ done: 0, totals: { queries: 0, writes: 0, rows: 0, skipped: 0 } });
         });
       });
     }),
   );
 
-  const totals = { done: 0, queries: 0, writes: 0, rows: 0 };
+  const totals = { done: 0, queries: 0, writes: 0, rows: 0, skipped: 0 };
   for (const o of outcomes) {
     if ('failed' in o) {
       console.error(`\n${o.failed}\n\nReplay with: npm run fuzz -- --seed ${o.seed} --rounds 1`);
@@ -94,10 +95,12 @@ async function main() {
     totals.queries += o.totals.queries;
     totals.writes += o.totals.writes;
     totals.rows += o.totals.rows;
+    totals.skipped += o.totals.skipped;
   }
   const n = (x: number) => x.toLocaleString('en-US');
   console.log(
     `${n(totals.done)} databases, ${n(totals.queries)} queries under 4 planner settings each, ` +
       `${n(totals.writes)} writes, ${n(totals.rows)} rows compared: no differences`,
   );
+  if (totals.skipped > 0) console.log(`${n(totals.skipped)} runs skipped as too large`);
 }

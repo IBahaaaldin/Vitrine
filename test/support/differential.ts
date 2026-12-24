@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { Database, type Row } from '../../src/engine/index.ts';
+import { Database, type Row, SqlError } from '../../src/engine/index.ts';
 import type { ColumnType } from '../../src/engine/value.ts';
 import { Random } from './random.ts';
 
@@ -29,10 +29,19 @@ interface Scope {
 const WORDS = ['', 'a', 'B', 'ab', 'abc', 'Abd', 'b%', 'z_', 'é', '\u{1f600}', '\uffee', 'zz top'];
 const TYPES: ColumnType[] = ['INTEGER', 'REAL', 'TEXT'];
 
+/**
+ * Random self-joins sometimes multiply into millions of rows and would stall a whole run.
+ * Both limits count rather than time, so a seed behaves the same on every machine.
+ */
+const MAX_ROWS = 20_000;
+const MAX_WORK = 1_000_000;
+
 export interface Report {
   queries: number;
   writes: number;
   rows: number;
+  /** Runs given up for exceeding a limit, counting each planner setting on its own. */
+  skipped: number;
 }
 
 export class Mismatch extends Error {
@@ -50,7 +59,7 @@ export function differentialRound(seed: number, queries = 60): Report {
   const vitrine = Database.create({ pageSize: 512, poolSize: r.pick([4, 16, 64]) });
   const sqlite = new DatabaseSync(':memory:');
   const script: string[] = [];
-  const report: Report = { queries: 0, writes: 0, rows: 0 };
+  const report: Report = { queries: 0, writes: 0, rows: 0, skipped: 0 };
 
   const write = (sql: string, setupOnly = false) => {
     const strict = sql.startsWith('CREATE TABLE') ? `${sql} STRICT` : sql;
@@ -77,13 +86,24 @@ export function differentialRound(seed: number, queries = 60): Report {
     const statement = sqlite.prepare(sql);
     statement.setReadBigInts(true);
     statement.setReturnArrays(true);
-    const expected = statement.all() as unknown as Row[];
+    const expected: Row[] = [];
+    for (const row of statement.iterate()) {
+      expected.push(row as unknown as Row);
+      if (expected.length > MAX_ROWS) {
+        report.skipped += 4;
+        return;
+      }
+    }
     for (const settings of plannerSettings(r)) {
       Object.assign(vitrine.settings, settings);
       let actual: Row[];
       try {
-        actual = vitrine.query(sql).rows;
+        actual = vitrine.trace(sql, { maxEvents: 0, maxWork: MAX_WORK }).result.rows;
       } catch (e) {
+        if (e instanceof SqlError && e.message.endsWith('too much work')) {
+          report.skipped++;
+          continue;
+        }
         throw new Mismatch(`Vitrine failed: ${(e as Error).stack}`, seed, script, sql);
       }
       const problem = difference(actual, expected, orderedBy);

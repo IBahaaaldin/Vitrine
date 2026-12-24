@@ -41,6 +41,8 @@ export class Pager {
   private journals: Journal[] = [];
   /** A Map iterates in insertion order, which makes re-inserting on access an LRU list. */
   private pool = new Map<number, true>();
+  /** The page at the front of that list, which bulk inserts ask for again and again. */
+  private latest = -1;
 
   private constructor(pages: Page[], pageSize: number, poolSize: number) {
     this.pages = pages;
@@ -105,6 +107,8 @@ export class Pager {
   }
 
   private touch(id: number): boolean {
+    if (id === this.latest) return true;
+    this.latest = id;
     const hit = this.pool.delete(id);
     this.pool.set(id, true);
     if (this.pool.size > this.poolSize) {
@@ -117,6 +121,7 @@ export class Pager {
   /** Empties the buffer pool, so that the next query starts cold. */
   dropCache(): void {
     this.pool.clear();
+    this.latest = -1;
   }
 
   allocate(type: number): number {
@@ -139,6 +144,7 @@ export class Pager {
     setU32(page, 8, u32(this.peek(0), FREE_HEAD_AT));
     setU32(this.write(0), FREE_HEAD_AT, id);
     this.pool.delete(id);
+    this.latest = -1;
   }
 
   freePages(): number[] {
@@ -177,6 +183,7 @@ export class Pager {
     for (const [id, image] of undo.before) this.pages[id] = image;
     this.pages.length = undo.pageCount;
     for (const id of this.pool.keys()) if (id >= undo.pageCount) this.pool.delete(id);
+    this.latest = -1;
   }
 
   export(): Uint8Array {
