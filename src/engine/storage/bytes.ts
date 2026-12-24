@@ -170,11 +170,15 @@ export function decodeRowid(key: Uint8Array, at = key.length - 8): bigint {
   return BigInt.asIntN(64, scratch.getBigUint64(0) - SIGN);
 }
 
-/** Inverse of `encodeKey`, used by covering scans that never visit the table. */
-export function decodeKey(key: Uint8Array, columns: number): Value[] {
+/**
+ * Inverse of `encodeKey`, used by covering scans that never visit the table.
+ *
+ * @param end where to stop early, for keys that hold only some of the columns
+ */
+export function decodeKey(key: Uint8Array, columns: number, end = key.length): Value[] {
   const out: Value[] = [];
   let at = 0;
-  for (let i = 0; i < columns; i++) {
+  for (let i = 0; i < columns && at < end; i++) {
     const tag = key[at++];
     if (tag === Tag.Null) {
       out.push(null);

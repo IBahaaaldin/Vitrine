@@ -1,6 +1,8 @@
 export type { DatabaseOptions, Param, Result, Trace, TraceEvent, TreeInfo } from './database.ts';
 export { Database } from './database.ts';
 export { SqlError } from './errors.ts';
+export type { CellView, PageView, Region, RegionKind } from './inspect.ts';
+export { inspectPage } from './inspect.ts';
 export type { NodeStats } from './plan/explain.ts';
 export { describe, formatCount } from './plan/explain.ts';
 export type { PlanNode } from './plan/nodes.ts';
@@ -8,6 +10,7 @@ export { inputs } from './plan/nodes.ts';
 export type { PlannerSettings } from './plan/optimizer.ts';
 export { subqueries } from './plan/optimizer.ts';
 export { tokenize } from './sql/lexer.ts';
+export { parseScript } from './sql/parser.ts';
 export type { TreePage } from './storage/btree.ts';
 export type { ColumnType, Row, Value } from './value.ts';
 export { formatReal } from './value.ts';

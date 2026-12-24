@@ -1,9 +1,9 @@
 import type { ColumnStats, TableInfo, TableStats } from '../catalog.ts';
 import { decodeRecord, decodeRowid } from '../storage/bytes.ts';
 import { compareValues, type Value } from '../value.ts';
-import type { Expr } from './expr.ts';
+import { conjuncts, type Expr } from './expr.ts';
 
-const COMMON_VALUES = 8;
+const COMMON_VALUES = 12;
 const BUCKETS = 32;
 
 /** Scans a table and summarises every column. This is what ANALYZE runs. */
@@ -33,10 +33,11 @@ function summarise(values: Value[], rows: number): ColumnStats {
     if (last && compareValues(last[0], v) === 0) last[1]++;
     else runs.push([v, 1]);
   }
-  // A value is only "common" if it beats the average. Otherwise the average says it all.
+  // With only a few different values, keep them all, so the rare ones are known to be rare.
+  // Otherwise a value is worth recording if it beats the average that stands in for the rest.
   const average = values.length / Math.max(runs.length, 1);
   const common = runs
-    .filter(([, n]) => n > average * 1.25)
+    .filter(([, n]) => runs.length <= COMMON_VALUES || n > average * 1.25)
     .sort((a, b) => b[1] - a[1])
     .slice(0, COMMON_VALUES)
     .map(([v, n]): [Value, number] => [v, n / rows]);
@@ -120,12 +121,48 @@ export class Estimator {
     return Math.min(Math.max(this.raw(e), 0), 1);
   }
 
+  /**
+   * The fraction of rows that pass all the conditions. Unrelated conditions are assumed to
+   * be independent and simply multiply. Two bounds on one column are not unrelated: what
+   * passes `x >= 10` and `x <= 20` is the overlap, not the product.
+   */
+  all(conditions: readonly Expr[]): number {
+    const parts = conditions.flatMap((e) => conjuncts(e));
+    const lower = new Map<number, number>();
+    const upper = new Map<number, number>();
+    let product = 1;
+    for (const e of parts) {
+      const side = this.boundSide(e);
+      const seen = side && (side.kind === 'lower' ? lower : upper);
+      if (side && seen && !seen.has(side.column)) seen.set(side.column, this.selectivity(e));
+      else product *= this.selectivity(e);
+    }
+    for (const [column, above] of lower) {
+      const below = upper.get(column);
+      const present = 1 - (this.stats({ k: 'col', id: column } as Expr)?.nullFraction ?? 0);
+      // A tiny floor, since an estimate of exactly nothing would make every plan look free.
+      product *= below === undefined ? above : Math.max(above + below - present, 1e-4);
+      upper.delete(column);
+    }
+    for (const below of upper.values()) product *= below;
+    return Math.min(Math.max(product, 0), 1);
+  }
+
+  /** Recognises a comparison of a column with a constant that the histogram can place. */
+  private boundSide(e: Expr): { column: number; kind: 'lower' | 'upper' } | null {
+    if (e.k !== 'bin' || !['<', '<=', '>', '>='].includes(e.op)) return null;
+    const column = e.l.k === 'col' ? e.l : e.r.k === 'col' ? e.r : null;
+    const bound = column === e.l ? e.r : e.l;
+    if (!column || !this.stats(column) || this.constant(bound) === undefined) return null;
+    return { column: column.id, kind: (e.op[0] === '>') === (column === e.l) ? 'lower' : 'upper' };
+  }
+
   private raw(e: Expr): number {
     switch (e.k) {
       case 'lit':
         return e.value === null || e.value === 0n || e.value === 0 ? 0 : 1;
       case 'and':
-        return this.selectivity(e.l) * this.selectivity(e.r);
+        return this.all([e]);
       case 'or': {
         const l = this.selectivity(e.l);
         const r = this.selectivity(e.r);

@@ -101,6 +101,7 @@ describe('estimates', () => {
   it.each([
     'SELECT * FROM orders WHERE total < 250',
     'SELECT * FROM orders WHERE total BETWEEN 100 AND 200',
+    'SELECT * FROM orders WHERE total > 500 AND total <= 530',
     'SELECT * FROM orders WHERE status = 2',
     'SELECT * FROM orders WHERE customer_id = 9',
     'SELECT * FROM orders o JOIN customers c ON o.customer_id = c.id WHERE c.city = 3',

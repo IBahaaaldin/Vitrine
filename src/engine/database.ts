@@ -117,8 +117,13 @@ export class Database {
     return this.run(parseStatement(sql), params);
   }
 
-  /** Runs a query from a cold cache, recording every page read and every row passed on. */
-  trace(sql: string, { maxEvents = 200_000 } = {}): Trace {
+  /**
+   * Runs a query from a cold cache, recording every page read and every row passed on.
+   *
+   * @param options.maxEvents stop recording, but not running, after this many events
+   * @param options.maxWork give up with an error after this many page reads and rows
+   */
+  trace(sql: string, { maxEvents = 200_000, maxWork = Infinity } = {}): Trace {
     const parsed = parseStatement(sql);
     const { stmt } = parsed;
     if (stmt.k !== 'select') throw new SqlError('only SELECT can be traced');
@@ -126,9 +131,11 @@ export class Database {
     const { plan, considered } = this.plan(stmt, []);
     const events: TraceEvent[] = [];
     let truncated = false;
+    let work = 0;
     const before = { ...this.pager.stats };
     this.pager.dropCache();
     const { result, stats } = this.instrumented(plan, [], (e) => {
+      if (++work > maxWork) throw new SqlError('stopped: this query is too much work');
       if (events.length < maxEvents) events.push(e);
       else truncated = true;
     });

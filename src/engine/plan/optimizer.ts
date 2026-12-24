@@ -310,7 +310,7 @@ export class Optimizer {
   }
 
   private sel(conditions: readonly Condition[]): number {
-    return conditions.reduce((n, c) => n * this.est.selectivity(c.expr), 1);
+    return this.est.all(conditions.map((c) => c.expr));
   }
 
   private sourceRows(s: Source): number {
@@ -558,10 +558,7 @@ export class Optimizer {
       const filter = this.cheapestFirst(where.filter((e) => !used.has(e)));
       const unique =
         equal.length === keyColumns.length && (index === null || index.unique) ? 1 : Infinity;
-      const matched = Math.min(
-        total * keyCondition.reduce((n, e) => n * this.est.selectivity(e), 1),
-        unique,
-      );
+      const matched = Math.min(total * this.est.all(keyCondition), unique);
       const fraction = matched / total;
 
       // Pages for `loops` repetitions: walk down, read a run of leaves, fetch each row.
@@ -695,7 +692,7 @@ export class Optimizer {
   }
 
   private filter(input: PlanNode, where: Expr[], once = false): PlanNode {
-    const kept = where.reduce((n, e) => n * this.est.selectivity(e), 1);
+    const kept = this.est.all(where);
     return {
       k: 'filter',
       id: 0,
