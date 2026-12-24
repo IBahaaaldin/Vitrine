@@ -1,6 +1,6 @@
 # Vitrine
 
-**A SQL database you can see through.**
+**A SQL database you can see through.** [Try it in your browser](https://ibahaaaldin.github.io/Vitrine/).
 
 Vitrine is a relational database engine written from scratch in TypeScript: storage, B+trees, a cost-based optimizer and transactions, with no runtime dependencies. It comes with a playground that replays a query page by page, so you can watch the database find your data.
 
@@ -17,16 +17,18 @@ That is why the same query can be instant or painfully slow, and it normally hap
 
 ## Try it
 
-You need Node 22.18 or newer.
+**[Open the live playground](https://ibahaaaldin.github.io/Vitrine/)**. There is nothing to install.
+
+To run it on your own computer, you need Node 22.18 or newer.
 
 ```sh
 git clone https://github.com/IBahaaaldin/Vitrine.git
 cd Vitrine
 npm install
-npm run dev
+npm run dev # then open the address it prints
 ```
 
-Open the address it prints. Nine short examples explain themselves, starting from zero, and each builds on the last. After that, write your own SQL. You can:
+Nine short examples explain themselves, starting from zero, and each builds on the last. After that, write your own SQL. You can:
 
 - **Play, pause and scrub** through every page read and every row, in both directions.
 - **Change the plan** by switching off indexes, hash joins or join reordering, or shrink the memory until pages get thrown out and read again.
@@ -147,7 +149,7 @@ scripts              the fuzzer and the benchmark
 
 Every push to `main` runs the checks on GitHub, plus a minute of fuzzing with a new random seed.
 
-To put the playground online, switch on GitHub Pages under **Settings → Pages → Source: GitHub Actions**. From then on, every push to `main` publishes it.
+The same push publishes the playground. To do that in a fork, choose **Settings → Pages → Source: GitHub Actions**.
 
 ## License
 
