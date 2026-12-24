@@ -20,8 +20,8 @@ That is why the same query can be instant or painfully slow, and it normally hap
 You need Node 22.18 or newer.
 
 ```sh
-git clone https://github.com/IBahaaaldin/project1.git vitrine
-cd vitrine
+git clone https://github.com/IBahaaaldin/Vitrine.git
+cd Vitrine
 npm install
 npm run dev
 ```
