@@ -11,6 +11,8 @@ function traceOf(sql: string, poolSize = 64): Trace {
   return db.trace(statements.at(-1)!);
 }
 
+const sqlOf = (id: string) => exhibits.find((e) => e.id === id)!.sql;
+
 describe('playback', () => {
   it.each(exhibits.map((e) => [e.title, e] as const))(
     'of "%s" ends where the query did',
@@ -32,7 +34,7 @@ describe('playback', () => {
   );
 
   it('gives the same state whichever way it gets there', () => {
-    const trace = traceOf(exhibits[5].sql);
+    const trace = traceOf(sqlOf('join-index'));
     const a = new Playback(trace, 64);
     const b = new Playback(trace, 64);
     a.seek(100);
@@ -44,7 +46,7 @@ describe('playback', () => {
   });
 
   it('draws every event exactly once', () => {
-    const { events } = traceOf(exhibits[5].sql);
+    const { events } = traceOf(sqlOf('join-index'));
     const total = timeline(events, 37).reduce((n, b) => n + b.misses + b.hits + b.rows, 0);
     expect(total).toBe(events.length);
   });

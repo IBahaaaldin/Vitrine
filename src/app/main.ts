@@ -116,11 +116,7 @@ function compare(): void {
   } finally {
     db.settings.indexes = using;
   }
-  if (mine === other) {
-    if (mine === 0) return;
-    el.append(h('p', null, `It takes ${plural(mine, 'page')} with or without indexes.`));
-    return;
-  }
+  if (mine === 0) return;
   const bar = (label: string, n: number, kind: string) =>
     h(
       'div',
@@ -145,11 +141,17 @@ function lastSelect(): { sql: string } | null {
 function refresh(): void {
   byId('figure').textContent = (playback?.misses ?? 0).toLocaleString('en-US');
   byId('figure-label').textContent =
-    `${playback?.misses === 1 ? 'page' : 'pages'} read from disk, of ${db.pager.pageCount} in the file`;
+    `${playback?.misses === 1 ? 'page' : 'pages'} read, out of ${db.pager.pageCount}`;
   byId('position').textContent = playback
     ? `${playback.at.toLocaleString('en-US')} of ${playback.length.toLocaleString('en-US')}`
     : '';
-  byId('narration').textContent = narrate();
+  const done = playback !== null && playback.at === playback.length;
+  const said = narrate();
+  byId('narration').textContent = said;
+  // Reading out every step would be noise, so screen readers only hear the outcome.
+  const status = done ? said : '';
+  if (byId('status').textContent !== status) byId('status').textContent = status;
+  byId('after').hidden = !done || !following();
   if (!playback || !trace) return;
   storage.update(playback);
   plan.update(playback);
@@ -160,38 +162,43 @@ function narrate(): string {
   if (!playback || !trace) return 'There is no query to play back.';
   const e = playback.current;
   if (trace.io.reads === 0) return 'This query needs nothing from the file.';
-  if (!e) return 'Memory is empty, and nothing has been read yet.';
+  if (!e) return 'Nothing has been read yet.';
   if (playback.at === playback.length) {
     const cut = trace.truncated ? ' The recording stops here, though the query went on.' : '';
-    const saved =
-      playback.hits > 0
-        ? ` Another ${plural(playback.hits, 'read')} found the page still in memory.`
-        : '';
-    return `Done: ${plural(trace.result.rows.length, 'row')} from ${plural(playback.misses, 'page')} read from disk.${saved}${cut}`;
+    return `Done: found ${plural(trace.result.rows.length, 'row')} by reading ${plural(playback.misses, 'page')}.${cut}`;
   }
-  const { title } = describe(trace.nodes[e.node]);
+  const node = trace.nodes[e.node];
   if (e.k === 'page') {
     const owner = storage.owners.get(e.page);
-    const kind =
-      owner?.page.level === 0 && owner.page.kind === 'interior'
-        ? 'the root'
-        : `a ${owner?.page.kind ?? 'page'}`;
-    const article = kind === 'a interior' ? 'an interior page' : kind;
-    const from = e.hit ? 'still in memory' : 'from disk';
-    return `${title} reads page ${e.page}, ${article} of ${owner?.tree.name ?? 'the catalog'}, ${from}.`;
+    const isRoot = owner?.page.level === 0 && owner.page.kind === 'interior';
+    const what = isRoot ? 'the top page' : `page ${e.page}`;
+    const where = `${what} of ${owner?.tree.name ?? 'the catalog'}`;
+    return e.hit ? `Looks at ${where} again, still in memory.` : `Reads ${where} from disk.`;
   }
   const row = e.row.map(showValue).join(', ');
-  return `${title} passes on ${row.length > 90 ? `${row.slice(0, 90)}…` : row || 'a row'}.`;
+  const text = row.length > 80 ? `${row.slice(0, 80)}…` : row || 'a row';
+  return node.k === 'scan' ? `Found: ${text}` : `${describe(node).title} passes on: ${text}`;
 }
 
 // ---------------------------------------------------------------- examples
 
+/** The example after the current one. */
+const following = () => (exhibit ? exhibits[exhibits.indexOf(exhibit) + 1] : undefined);
+
 /** Highlights an example, or none of them. */
-function mark(next: Exhibit | null): void {
-  exhibit = next;
+function mark(current: Exhibit | null): void {
+  exhibit = current;
+  const next = following();
+  for (const id of ['next', 'after']) {
+    const link = byId<HTMLAnchorElement>(id);
+    link.hidden = !next;
+    if (!next) continue;
+    link.hash = next.id;
+    link.querySelector('span')!.textContent = `Next: ${next.title}`;
+  }
   const list = byId('exhibits');
   for (const a of list.querySelectorAll('a')) {
-    if (a.hash !== `#${next?.id}`) {
+    if (a.hash !== `#${current?.id}`) {
       a.removeAttribute('aria-current');
       continue;
     }
@@ -227,17 +234,26 @@ addEventListener('hashchange', () => {
   if (next) choose(next);
 });
 
-byId('run').addEventListener('click', run);
+byId('run').addEventListener('click', () => {
+  run();
+  // On a small screen the picture is above. An error has to stay in view, though.
+  const stage = byId('stage');
+  const sideBySide = matchMedia('(min-width: 861px)').matches;
+  if (byId('error').hidden && !sideBySide) {
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    stage.scrollIntoView({ behavior });
+  }
+});
+if (/Mac|iPhone|iPad/.test(navigator.platform)) byId('modifier').textContent = '⌘';
 for (const control of [...Object.values(toggles), pool]) control.addEventListener('change', run);
 
 byId('key').append(
   ...[
-    ['', 'Not read'],
+    ['r1 now', 'Reading now'],
     ['r1', 'Read once'],
-    ['r2', 'Read again'],
-    ['r3', 'Read 6 times or more'],
+    ['r2', '2 to 5 times'],
+    ['r3', '6 or more'],
     ['r2 evicted', 'Dropped from memory'],
-    ['r1 now', 'Being read'],
   ].map(([state, label]) => h('span', null, h('i', { class: `cell ${state}` }), label)),
 );
 byId('schema').append(
@@ -247,4 +263,4 @@ byId('schema').append(
   ]),
 );
 
-choose(fromHash() ?? exhibits[2]);
+choose(fromHash() ?? exhibits[0]);

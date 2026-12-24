@@ -31,6 +31,11 @@ export class Transport {
       this.pause();
       this.go(Number(this.scrub.value));
     });
+    this.scrub.addEventListener('keydown', (e) => {
+      if (e.key !== ' ') return;
+      e.preventDefault();
+      this.play.click();
+    });
     const observer = new ResizeObserver(() => this.draw());
     observer.observe(this.canvas);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.draw());

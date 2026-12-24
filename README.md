@@ -4,24 +4,35 @@
 
 Vitrine is a relational database engine written from scratch in TypeScript: storage, B+trees, a cost-based optimizer and transactions, with no runtime dependencies. It comes with a playground that replays a query page by page, so you can watch the database find your data.
 
-![A four-table join plays back: B+tree pages turn blue as they are read, and the plan counts its rows.](docs/media/playback.gif)
+![The same question answered twice. Without an index the database reads 178 pages, one after another. With an index it reads 28.](docs/media/playback.gif)
 
-Every square is a real page in the database file. The join above reads 83 of them. Without indexes, the same answer takes 306.
+Above, the same question is answered twice: which works of art were made in 1912? Every square is a real page of the database file.
+
+- **Without an index**, the database has to read the whole table: 178 pages.
+- **With an index**, it looks up 1912 first, the way you would use the index of a book, and reads 28.
+
+That is why the same query can be instant or painfully slow, and it normally happens out of sight. Vitrine puts it behind glass.
+
+**Contents:** [Try it](#try-it) · [Is it correct?](#does-it-give-the-right-answers) · [How it works](#how-it-works) · [Use the engine](#use-the-engine-on-its-own) · [SQL support](#what-it-supports) · [Speed](#how-fast-is-it) · [Development](#development)
 
 ## Try it
 
 You need Node 22.18 or newer.
 
 ```sh
+git clone https://github.com/IBahaaaldin/project1.git vitrine
+cd vitrine
 npm install
 npm run dev
 ```
 
-Then pick an example or write your own SQL. You can:
+Open the address it prints. Nine short examples explain themselves, starting from zero, and each builds on the last. After that, write your own SQL. You can:
 
 - **Play, pause and scrub** through every page read and every row, in both directions.
 - **Change the plan** by switching off indexes, hash joins or join reordering, or shrink the memory until pages get thrown out and read again.
 - **Open any page** and see what each of its bytes is for.
+
+It works on a phone, with only a keyboard, and in light or dark mode, and everything is labelled for screen readers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/page-dark.png">
@@ -113,7 +124,7 @@ SQLite is more than two decades of careful C, so it wins every time. `npm run be
 
 These are medians from one run on a small cloud machine with Node 22.
 
-## Commands
+## Development
 
 | Command         | What it does                                                                     |
 | --------------- | -------------------------------------------------------------------------------- |
@@ -123,6 +134,20 @@ These are medians from one run on a small cloud machine with Node 22.
 | `npm run bench` | Measures the distance to SQLite                                                  |
 | `npm run check` | Lint, types, tests and a short fuzz: everything to run before a commit           |
 | `npm run build` | Builds the playground into `dist/site`                                           |
+
+```text
+src/engine/storage   pages, B+trees, rollback, buffer pool
+src/engine/sql       lexer and parser
+src/engine/plan      names, statistics, costs, optimizer
+src/engine/exec      expressions and operators
+src/app              the playground, in plain TypeScript and CSS
+test                 the test suite, including the comparison with SQLite
+scripts              the fuzzer and the benchmark
+```
+
+Every push to `main` runs the checks on GitHub, plus a minute of fuzzing with a new random seed.
+
+To put the playground online, switch on GitHub Pages under **Settings → Pages → Source: GitHub Actions**. From then on, every push to `main` publishes it.
 
 ## License
 

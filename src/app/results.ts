@@ -10,7 +10,9 @@ export const showValue = (v: Value): string =>
 export class ResultsView {
   private readonly root = byId('results');
   private rows: HTMLElement[] = [];
+  private total = 0;
   private revealed = 0;
+  private readonly found = h('span');
 
   load(result: Result | null, message = ''): void {
     this.rows = [];
@@ -35,10 +37,9 @@ export class ResultsView {
           ),
         ),
       );
-    const heading =
-      plural(rows.length, 'row') + (rows.length > SHOWN ? `, first ${SHOWN} shown` : '');
+    this.total = rows.length;
     this.root.replaceChildren(
-      h('h2', null, heading),
+      h('h2', null, this.found),
       h(
         'div',
         { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'Query result' },
@@ -58,5 +59,9 @@ export class ResultsView {
       this.rows[i].classList.toggle('pending', i >= to);
     }
     this.revealed = to;
+    this.found.textContent =
+      count < this.total
+        ? `${count.toLocaleString('en-US')} of ${plural(this.total, 'row')} found`
+        : `${plural(this.total, 'row')}${this.total > SHOWN ? `, first ${SHOWN} shown` : ''}`;
   }
 }

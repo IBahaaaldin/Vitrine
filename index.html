@@ -9,34 +9,43 @@
     />
     <meta
       name="description"
-      content="A SQL database you can see through. Run a query and scrub through it, page by page."
+      content="See how a database finds your data. Run a query and watch it open every page it needs."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#002fa7" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23002fa7'/%3E%3Crect x='13' y='5' width='6' height='6' fill='%23fff'/%3E%3Cpath d='M8 13h6v6H8zM18 13h6v6h-6zM3 21h6v6H3zM23 21h6v6h-6zM10 21h5v6h-5z' fill='%23fff'/%3E%3Cpath d='M17 21h5v6h-5z' fill='%23ff3d1f'/%3E%3C/svg%3E"
     />
   </head>
   <body>
+    <a class="skip" href="#stage">Skip to the picture</a>
     <header class="band">
       <div class="masthead">
-        <h1>Vitrine</h1>
-        <p>A SQL database you can see through. Run a query, then watch it open every page it needs.</p>
+        <h1 translate="no">Vitrine</h1>
+        <p>See how a database finds your data.</p>
         <a href="https://github.com/IBahaaaldin/project1">Source on GitHub</a>
       </div>
       <nav id="exhibits" aria-label="Examples"></nav>
-      <p id="caption"></p>
+      <div class="lesson">
+        <p id="caption"></p>
+        <a id="next" class="next" href="#index"><span>Next</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3l7 7-7 7-1.6-1.6L13.7 11H2V9h11.7L9.4 4.6z" /></svg>
+        </a>
+      </div>
     </header>
 
     <main>
-      <section class="query" aria-label="Query">
-        <div class="editor">
+      <section class="query" aria-labelledby="query-title">
+        <h2 id="query-title">The question, in SQL</h2>
+        <div class="editor" translate="no">
           <pre id="highlight" aria-hidden="true"></pre>
           <textarea
             id="sql"
-            aria-label="SQL"
-            aria-describedby="sql-help"
+            name="sql"
+            aria-label="SQL query"
+            aria-describedby="error"
             spellcheck="false"
             autocapitalize="off"
             autocomplete="off"
@@ -45,76 +54,85 @@
         <p id="error" role="alert" hidden></p>
         <div class="run">
           <button id="run" type="button" class="primary">Run query</button>
-          <p id="sql-help">Every run starts from a fresh copy of the museum.</p>
+          <p>Edit it and run your own, or press <span class="keys"><kbd id="modifier">Ctrl</kbd> <kbd>Enter</kbd></span></p>
         </div>
-        <fieldset>
-          <legend>Change the plan, not the answer</legend>
-          <label><input id="use-indexes" type="checkbox" checked /> Use indexes</label>
-          <label><input id="use-hash" type="checkbox" checked /> Hash joins</label>
-          <label><input id="use-reorder" type="checkbox" checked /> Reorder joins</label>
-          <label class="memory">
-            Memory
-            <select id="pool">
-              <option value="8">8 pages</option>
-              <option value="16">16 pages</option>
-              <option value="64" selected>64 pages</option>
-              <option value="256">256 pages</option>
-            </select>
-          </label>
-        </fieldset>
-        <div id="results"></div>
-        <details class="schema">
-          <summary>Tables in the museum</summary>
-          <dl id="schema"></dl>
-          <p>All artists, works and prices are made up.</p>
-        </details>
       </section>
 
-      <div class="stage">
-        <section class="readout" aria-label="Cost of this query">
+      <div class="stage" id="stage" tabindex="-1">
+        <section class="readout" aria-label="Pages read">
           <p class="figure"><strong id="figure">0</strong> <span id="figure-label"></span></p>
           <div id="compare"></div>
         </section>
 
         <section class="transport" aria-label="Playback">
-          <div class="buttons">
-            <button id="play" type="button" class="primary">Play</button>
-            <button id="back" type="button" aria-label="One step back">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 6 10l7 6z" /></svg>
-            </button>
-            <button id="forward" type="button" aria-label="One step forward">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 7 6-7 6z" /></svg>
-            </button>
-            <label class="speed">
-              Speed
-              <select id="speed">
-                <option value="0.25">Slow</option>
-                <option value="1" selected>Normal</option>
-                <option value="4">Fast</option>
-              </select>
-            </label>
-            <output id="position"></output>
-          </div>
+          <button id="play" type="button" class="primary">Play</button>
+          <button id="back" type="button" aria-label="One step back">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 6 10l7 6z" /></svg>
+          </button>
+          <button id="forward" type="button" aria-label="One step forward">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 7 6-7 6z" /></svg>
+          </button>
+          <select id="speed" name="speed" aria-label="Speed">
+            <option value="0.25">Slow</option>
+            <option value="1" selected>Normal</option>
+            <option value="4">Fast</option>
+          </select>
           <div class="track">
             <canvas id="timeline" aria-hidden="true"></canvas>
-            <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Position in the query" />
+            <input id="scrub" name="position" type="range" min="0" max="0" value="0" aria-label="Position in the playback" />
           </div>
-          <p id="narration"></p>
+          <div class="now-line">
+            <p id="narration"></p>
+            <a id="after" class="next" href="#index" hidden><span>Next</span></a>
+            <output id="position"></output>
+          </div>
+          <p id="status" role="status" class="unseen"></p>
         </section>
 
         <div class="views">
           <section aria-labelledby="storage-title">
-            <h2 id="storage-title">On disk</h2>
-            <p class="key" id="key"></p>
+            <h2 id="storage-title">The database file</h2>
+            <p class="lead">Each square is a page. Select one to look inside.</p>
             <div id="storage"></div>
+            <p class="key" id="key"></p>
+            <details id="unused">
+              <summary></summary>
+              <div></div>
+            </details>
           </section>
           <section aria-labelledby="plan-title">
             <h2 id="plan-title">The plan</h2>
-            <p id="considered"></p>
+            <p class="lead" id="considered"></p>
+            <fieldset>
+              <legend>What the database may use</legend>
+              <label><input id="use-indexes" name="indexes" type="checkbox" checked /> Use indexes</label>
+              <label><input id="use-hash" name="hash" type="checkbox" checked /> Hash joins</label>
+              <label><input id="use-reorder" name="reorder" type="checkbox" checked /> Reorder joins</label>
+              <label>
+                Memory
+                <select id="pool" name="memory">
+                  <option value="8">8 pages</option>
+                  <option value="16">16 pages</option>
+                  <option value="64" selected>64 pages</option>
+                  <option value="256">256 pages</option>
+                </select>
+              </label>
+            </fieldset>
             <div id="plan"></div>
           </section>
         </div>
       </div>
+
+      <section class="answer" aria-label="Answer">
+        <div id="results"></div>
+        <details class="schema">
+          <summary>Tables you can query</summary>
+          <dl id="schema" translate="no"></dl>
+          <p>
+            The museum is made up. Change anything you like: every run starts again from a fresh copy.
+          </p>
+        </details>
+      </section>
     </main>
 
     <dialog id="inspector" aria-labelledby="inspector-title"></dialog>

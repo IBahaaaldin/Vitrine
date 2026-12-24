@@ -11,16 +11,19 @@ export interface PageOwner {
 export class StorageView {
   readonly owners = new Map<number, PageOwner>();
   private readonly root = byId('storage');
+  private readonly unused = byId<HTMLDetailsElement>('unused');
   private readonly cells = new Map<number, HTMLElement>();
   private readonly cases = new Map<string, HTMLElement>();
   private shown = new Map<number, string>();
 
   constructor(onInspect: (page: number) => void) {
-    this.root.addEventListener('click', (e) => {
-      const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-page]');
-      if (cell) onInspect(Number(cell.dataset.page));
-    });
-    this.root.addEventListener('keydown', (e) => this.moveFocus(e));
+    for (const root of [this.root, this.unused]) {
+      root.addEventListener('click', (e) => {
+        const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-page]');
+        if (cell) onInspect(Number(cell.dataset.page));
+      });
+      root.addEventListener('keydown', (e) => this.moveFocus(e));
+    }
   }
 
   load(db: Database, trace: Trace | null): void {
@@ -29,21 +32,27 @@ export class StorageView {
     this.owners.clear();
     this.shown.clear();
     const trees = db.trees().filter((t) => t.kind !== 'catalog');
-    this.root.replaceChildren(...trees.map((t) => this.drawCase(t, db)));
+    trees.sort((a, b) => b.pages.length - a.pages.length);
+    for (const t of trees) this.drawCase(t, db);
 
-    // Trees come in the order the query first opens them. The rest follow, biggest first, so
-    // that the small cases can share a row at the end.
-    const opened = new Set<string | undefined>();
+    // Show the trees the query opens, in that order, and fold away the rest.
+    const opened = new Set<string>();
     for (const e of trace?.events ?? []) {
-      if (e.k === 'page') opened.add(this.owners.get(e.page)?.tree.name);
+      const owner = e.k === 'page' && this.owners.get(e.page);
+      if (owner) opened.add(owner.tree.name);
     }
-    const order = [...opened];
-    const rank = (t: TreeInfo) => (opened.has(t.name) ? order.indexOf(t.name) : order.length);
-    trees.sort((a, b) => rank(a) - rank(b) || b.pages.length - a.pages.length);
-    this.root.append(...trees.map((t) => this.cases.get(t.name)!));
+    if (opened.size === 0) for (const t of trees) opened.add(t.name);
+    this.root.replaceChildren(...[...opened].map((name) => this.cases.get(name)!));
+
+    const rest = trees.filter((t) => !opened.has(t.name));
+    const pages = rest.reduce((n, t) => n + t.pages.length, 0);
+    this.unused.hidden = rest.length === 0;
+    this.unused.querySelector('summary')!.textContent =
+      `Never opened: ${rest.map((t) => t.name).join(', ')} (${plural(pages, 'page')})`;
+    this.unused.querySelector('div')!.replaceChildren(...rest.map((t) => this.cases.get(t.name)!));
   }
 
-  private drawCase(tree: TreeInfo, db: Database): HTMLElement {
+  private drawCase(tree: TreeInfo, db: Database): void {
     const levels: TreePage[][] = [];
     for (const p of tree.pages) {
       levels[p.level] ??= [];
@@ -70,7 +79,7 @@ export class StorageView {
     );
     const about =
       tree.kind === 'table'
-        ? `table, ${plural(db.catalog.table(tree.name).stats?.rows ?? 0, 'row')}`
+        ? `table of ${plural(db.catalog.table(tree.name).stats?.rows ?? 0, 'row')}`
         : `index on ${tree.table}`;
     const columns = Math.ceil(Math.sqrt(tree.pages.length * 4));
     const el = h(
@@ -81,11 +90,10 @@ export class StorageView {
         'figcaption',
         null,
         h('b', null, tree.name),
-        ` ${about}, ${plural(tree.pages.length, 'page')}`,
+        ` ${about}, on ${plural(tree.pages.length, 'page')}`,
       ),
     );
     this.cases.set(tree.name, el);
-    return el;
   }
 
   private label(id: number, reads: number): void {
@@ -99,7 +107,7 @@ export class StorageView {
 
   /** Brings the cells in line with a moment of the playback, touching only those that changed. */
   update(p: Playback): void {
-    const now = p.current?.k === 'page' ? p.current.page : null;
+    const now = p.current?.k === 'page' && p.at < p.length ? p.current.page : null;
     const next = new Map<number, string>();
     for (const [id, reads] of p.pages) {
       const heat = reads === 1 ? 'r1' : reads < 6 ? 'r2' : 'r3';
@@ -120,8 +128,6 @@ export class StorageView {
       this.label(id, 0);
     }
     this.shown = next;
-    const touched = new Set([...next.keys()].map((id) => this.owners.get(id)?.tree.name));
-    for (const [name, el] of this.cases) el.classList.toggle('idle', !touched.has(name));
   }
 
   /** Arrow keys walk through the pages, so that Tab only has to stop once per case. */
